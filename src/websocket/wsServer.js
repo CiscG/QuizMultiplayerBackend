@@ -272,13 +272,14 @@ function startQuestion(room) {
         text: question.text,
         timeLimit: question.time_limit,
 
-        // Não enviar is_correct!
+        questionType: question.question_type || "multiple_choice",
+
         options: question.options.map(option => ({
             id: option.id,
             text: option.text
         }))
     };
-
+    
     send(room.host, "question:started", publicQuestion);
 
     for (const player of room.players.values()) {
