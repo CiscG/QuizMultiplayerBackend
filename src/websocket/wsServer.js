@@ -41,10 +41,19 @@ function getRanking(room) {
 }
 
 function updateRoom(room) {
-    send(room.host, "room:updated", {
+    const payload = {
         pin: room.pin,
+        status: room.status,
         players: getRanking(room)
-    });
+    };
+
+    // Atualiza o painel administrativo.
+    send(room.host, "room:updated", payload);
+
+    // Atualiza todos os jogadores conectados.
+    for (const player of room.players.values()) {
+        send(player.ws, "room:updated", payload);
+    }
 }
 
 function closeRoom(room) {
@@ -410,6 +419,29 @@ function startWebSocketServer(port = 3001) {
 
                 if (type === "room:create") {
                     createRoom(ws, payload.quizId);
+                }
+
+                else if (type === "room:check") {
+                    const room = rooms.get(String(payload.pin));
+
+                    if (!room) {
+                        send(ws, "room:unavailable", {
+                            message: "Código de sala não encontrado."
+                        });
+                    }
+
+                    else if (room.status !== "waiting") {
+                        send(ws, "room:unavailable", {
+                            message: "Essa partida já foi iniciada."
+                        });
+                    }
+
+                    else {
+                        send(ws, "room:available", {
+                            pin: room.pin,
+                            quizTitle: room.quizTitle
+                        });
+                    }
                 }
 
                 else if (type === "room:join") {
