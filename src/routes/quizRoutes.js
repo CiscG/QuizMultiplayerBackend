@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -61,7 +62,9 @@ router.post("/:id/questions", (req, res) => {
     const {
         text,
         options,
-        timeLimit = 20
+        timeLimit = 20,
+        questionType = "multiple_choice",
+        correctAnswer
     } = req.body;
 
     if (!Number.isInteger(quizId) || quizId <= 0) {
@@ -84,32 +87,68 @@ router.post("/:id/questions", (req, res) => {
         });
     }
 
-    if (!Array.isArray(options) || options.length < 2 || options.length > 6) {
+    if (!["multiple_choice", "true_false"].includes(questionType)) {
         return res.status(400).json({
-            error: "Informe entre 2 e 6 alternativas."
+            error: "Tipo de questão inválido."
         });
     }
 
-    const validOptions = options.every(option =>
-        option &&
-        typeof option.text === "string" &&
-        option.text.trim().length > 0
-    );
+    let normalizedOptions;
 
-    if (!validOptions) {
-        return res.status(400).json({
-            error: "Todas as alternativas precisam ter texto."
-        });
-    }
+    if (questionType === "true_false") {
+        if (typeof correctAnswer !== "boolean") {
+            return res.status(400).json({
+                error: "Informe se a resposta correta é verdadeira ou falsa."
+            });
+        }
 
-    const correctOptions = options.filter(
-        option => option.isCorrect === true
-    );
+        normalizedOptions = [
+            {
+                text: "Verdadeiro",
+                isCorrect: correctAnswer === true
+            },
+            {
+                text: "Falso",
+                isCorrect: correctAnswer === false
+            }
+        ];
+    } else {
+        if (
+            !Array.isArray(options) ||
+            options.length < 2 ||
+            options.length > 6
+        ) {
+            return res.status(400).json({
+                error: "Informe entre 2 e 6 alternativas."
+            });
+        }
 
-    if (correctOptions.length !== 1) {
-        return res.status(400).json({
-            error: "É necessário marcar exatamente uma alternativa correta."
-        });
+        const validOptions = options.every(option =>
+            option &&
+            typeof option.text === "string" &&
+            option.text.trim().length > 0
+        );
+
+        if (!validOptions) {
+            return res.status(400).json({
+                error: "Todas as alternativas precisam ter texto."
+            });
+        }
+
+        const correctOptions = options.filter(
+            option => option.isCorrect === true
+        );
+
+        if (correctOptions.length !== 1) {
+            return res.status(400).json({
+                error: "É necessário marcar exatamente uma alternativa correta."
+            });
+        }
+
+        normalizedOptions = options.map(option => ({
+            text: option.text.trim(),
+            isCorrect: option.isCorrect === true
+        }));
     }
 
     if (
@@ -122,16 +161,12 @@ router.post("/:id/questions", (req, res) => {
         });
     }
 
-    const normalizedOptions = options.map(option => ({
-        text: option.text.trim(),
-        isCorrect: option.isCorrect === true
-    }));
-
     const updatedQuiz = quizRepository.addQuestion(
         quizId,
         text.trim(),
         normalizedOptions,
-        timeLimit
+        timeLimit,
+        questionType
     );
 
     res.status(201).json(updatedQuiz);
