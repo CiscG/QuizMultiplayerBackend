@@ -1,3 +1,4 @@
+
 const Database = require("better-sqlite3");
 const path = require("path");
 const fs = require("fs");
@@ -26,6 +27,7 @@ db.exec(`
         quiz_id INTEGER NOT NULL,
         text TEXT NOT NULL,
         time_limit INTEGER NOT NULL DEFAULT 20,
+        question_type TEXT NOT NULL DEFAULT 'multiple_choice',
 
         FOREIGN KEY (quiz_id)
             REFERENCES quizzes(id)
@@ -43,6 +45,23 @@ db.exec(`
             ON DELETE CASCADE
     );
 `);
+
+// Migração para bancos que já existiam.
+const columns = db.prepare(`
+    PRAGMA table_info(questions)
+`).all();
+
+const hasQuestionType = columns.some(
+    column => column.name === "question_type"
+);
+
+if (!hasQuestionType) {
+    db.exec(`
+        ALTER TABLE questions
+        ADD COLUMN question_type TEXT NOT NULL
+        DEFAULT 'multiple_choice'
+    `);
+}
 
 console.log(`Banco SQLite conectado: ${databasePath}`);
 
