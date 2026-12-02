@@ -1,3 +1,4 @@
+
 const db = require("../database/database");
 
 function createQuiz(title, description = "") {
@@ -51,12 +52,28 @@ function getQuizById(id) {
     return quiz;
 }
 
-function addQuestion(quizId, text, options, timeLimit = 20) {
+function addQuestion(
+    quizId,
+    text,
+    options,
+    timeLimit = 20,
+    questionType = "multiple_choice"
+) {
     const transaction = db.transaction(() => {
         const question = db.prepare(`
-            INSERT INTO questions (quiz_id, text, time_limit)
-            VALUES (?, ?, ?)
-        `).run(quizId, text, timeLimit);
+            INSERT INTO questions (
+                quiz_id,
+                text,
+                time_limit,
+                question_type
+            )
+            VALUES (?, ?, ?, ?)
+        `).run(
+            quizId,
+            text,
+            timeLimit,
+            questionType
+        );
 
         const questionId = Number(question.lastInsertRowid);
 
